@@ -1595,6 +1595,8 @@ const CON_FOTO = new Set([
   'aros-mies-boho-collection',
   'aros-napoli-boho-collection',
   'aros-nacar-boho-collection',
+  'collar-lupino-azul-boho-collection',
+  'collar-lupino-rosa-boho-collection',
 ]);
 
 /* Nombre que se muestra en la web, cuando difiere del de la planilla.
@@ -2207,6 +2209,11 @@ function abrirDeURL(definitivo){
   if(f && (f.mat !== current.mat || f.cat !== current.cat)) filterBy(f.mat, f.cat, true);
 
   if(/^#\/cuidados\/?$/.test(location.hash)){ abrirCuidados(); return; }
+  if(/^#\/nueva\/?$/.test(location.hash)){
+    const sec = document.getElementById('nuevaColeccion');
+    if(sec && sec.style.display !== 'none') sec.scrollIntoView({behavior:'smooth'});
+    return;
+  }
 
   const id = idDeURL();
   if(!id) return;
@@ -2410,6 +2417,7 @@ function renderMenu(){
   }
   document.getElementById('menu').innerHTML = `
     <li><button class="menu-row leaf" onclick="goTo('inicio')">Inicio</button></li>
+    ${hayNueva() ? `<li><button class="menu-row leaf" onclick="irANueva()">Nueva colección</button></li>` : ''}
     <li>
       <button class="menu-row" onclick="toggleSub(this)">Productos<span class="chev"></span></button>
       <div class="submenu"><ul>
@@ -2420,6 +2428,16 @@ function renderMenu(){
     <li><button class="menu-row leaf" onclick="abrirTalles()">Guía de talles</button></li>
     <li><button class="menu-row leaf" onclick="abrirCuidados()">Cuidado</button></li>
     <li><button class="menu-row leaf" onclick="goTo('contacto')">Contacto</button></li>`;
+}
+
+/* Lleva a la franja de novedades y deja #/nueva en la dirección, así
+   el link se puede compartir o poner en la bio de Instagram.     */
+function irANueva(){
+  const sec = document.getElementById('nuevaColeccion');
+  if(!sec || sec.style.display === 'none'){ goTo('producto'); return; }
+  closeAll(); cerrarCuidados(); cerrarTalles(); cerrarProducto();
+  history.replaceState(null, '', '#/nueva');
+  sec.scrollIntoView({behavior:'smooth'});
 }
 
 function toggleSub(btn){
@@ -2635,6 +2653,8 @@ function seleccionPortada(){
 /* Dibuja la franja de novedades. Respeta el mismo criterio que el
    resto: primero las que tienen stock, las agotadas al final, y una
    sola tarjeta por Familia. Si no queda ninguna, se esconde.    */
+const hayNueva = () => PRODUCTS.some(p => NUEVA_COLECCION.includes(p.id));
+
 function renderNueva(){
   const sec = document.getElementById('nuevaColeccion');
   if(!sec) return;

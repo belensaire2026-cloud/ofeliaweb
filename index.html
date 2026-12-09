@@ -281,6 +281,12 @@
   .section-head{text-align:center; margin-bottom:44px;}
   .section-head .label{color:var(--choco-soft); display:block; margin-bottom:12px;}
   .section-head h2{font-size:clamp(2rem,4vw,2.9rem); font-weight:500;}
+  .nueva-titulo{
+    font-family:'Lora',serif; font-size:.82rem; font-weight:500;
+    letter-spacing:.34em; text-transform:uppercase; color:var(--choco);
+  }
+  #nuevaColeccion .section-head{margin-bottom:38px;}
+  #nuevaColeccion .section-head .rule{margin-top:16px;}
   .section-head .rule{width:54px; height:1px; background:var(--choco); opacity:.4; margin:18px auto 0;}
 
   /* ── Filtros ─────────────────────────────── */
@@ -1159,6 +1165,14 @@
   <div class="scroll-hint"><span class="label">Descubrí más</span></div>
 </section>
 
+<section id="nuevaColeccion" style="display:none">
+  <div class="section-head">
+    <div class="nueva-titulo">Nueva colección</div>
+    <div class="rule"></div>
+  </div>
+  <div class="product-grid" id="gridNueva"></div>
+</section>
+
 <section id="producto">
   <div class="section-head">
     <span class="label" id="prodEyebrow">Colección</span>
@@ -1447,6 +1461,33 @@ const PRIMEROS = [
   'anillo-resina-circulo-marron-boho-collection',
 ];
 
+/* ── Nueva colección ─────────────────────────────────────────────
+   Franja que aparece arriba de la portada con las piezas recién
+   llegadas. Es temporal: cuando dejen de ser novedad, vaciá la
+   lista y el bloque entero desaparece solo, sin tocar nada más.
+   Las piezas que todavía no tienen carpeta en fotos/ no se
+   muestran, igual que en el resto de la web.                   */
+const NUEVA_COLECCION = [
+  'aros-napoli-boho-collection',
+  'aros-nacar-boho-collection',
+  'aros-lib-boho-collection',
+  'aros-mora-boho-collection',
+  'aros-mies-boho-collection',
+  'collar-amapola-boho-collection',
+  'collar-jacinta-boho-collection',
+  'collar-magnolia-boho-collection',
+  'collar-orquidea-boho-collection',
+  'collar-hematite-boho-collection',
+  'collar-gebera-boho-collection',
+  'collar-lupino-rosa-boho-collection',
+  'collar-lupino-violeta-boho-collection',
+  'collar-lupino-azul-boho-collection',
+  'pulsera-lina-boho-collection',
+  'pulsera-vita-boho-collection',
+  'pulsera-camelia-boho-collection',
+  'pulsera-ojo-turco-boho-collection',
+];
+
 /* ── Qué piezas se publican ──────────────────────────────────────
    Mientras no tengas la foto de una pieza, no se muestra en la
    web: aparece recién cuando le cargás la carpeta en fotos/.
@@ -1549,6 +1590,11 @@ const CON_FOTO = new Set([
   'collar-muna-corazon-plata-925',
   'aritos-perlas-4mm-plata-925',
   'cubic-circulo-5mm-plata-925',
+  'aros-lib-boho-collection',
+  'aros-mora-boho-collection',
+  'aros-mies-boho-collection',
+  'aros-napoli-boho-collection',
+  'aros-nacar-boho-collection',
 ]);
 
 /* Nombre que se muestra en la web, cuando difiere del de la planilla.
@@ -1595,6 +1641,25 @@ const MATERIAL_PIEZA = {
   'pulsera-resina-crema-boho-collection':  'resina.',
   'pulsera-resina-marron-boho-collection': 'resina.',
   'pulsera-resina-verde-boho-collection':  'resina.',
+};
+
+/* Cuidado propio de una pieza, cuando el cuidado general del
+   material no aplica. Si el texto es '' la pieza no muestra el
+   acordeon de Cuidado.
+
+   Las piezas de resina maciza (los anillos y las pulseras) no
+   tienen cuerda ni hilo, asi que el cuidado de la Boho Collection
+   -que habla del agua sobre la cuerda- no tiene nada que ver con
+   ellas. Por eso van vacias.                                   */
+const CUIDADO_PIEZA = {
+  'anillo-resina-circulo-blanco-boho-collection': '',
+  'anillo-resina-circulo-beige-boho-collection': '',
+  'anillo-resina-circulo-marron-boho-collection': '',
+  'anillo-resina-ovalo-crema-boho-collection': '',
+  'anillo-resina-ovalo-negro-boho-collection': '',
+  'pulsera-resina-crema-boho-collection': '',
+  'pulsera-resina-marron-boho-collection': '',
+  'pulsera-resina-verde-boho-collection': '',
 };
 
 const NOTAS = {
@@ -2130,13 +2195,18 @@ function aplicar(list, origen){
     });
   }
 
-  renderMenu(); renderFilters(); renderGrid(); renderCart();
+  renderMenu(); renderFilters(); renderNueva(); renderGrid(); renderCart();
 }
 
-/* Abre lo que pida la dirección: primero el filtro, después la pieza. */
+/* Abre lo que pida la dirección: primero el filtro, después la pieza.
+
+   #/cuidados abre directo la pantalla de Cuidado. Es la dirección
+   que apunta el QR de la tarjeta de garantía.                   */
 function abrirDeURL(definitivo){
   const f = filtroDeURL();
   if(f && (f.mat !== current.mat || f.cat !== current.cat)) filterBy(f.mat, f.cat, true);
+
+  if(/^#\/cuidados\/?$/.test(location.hash)){ abrirCuidados(); return; }
 
   const id = idDeURL();
   if(!id) return;
@@ -2562,6 +2632,26 @@ function seleccionPortada(){
   return elegidos;
 }
 
+/* Dibuja la franja de novedades. Respeta el mismo criterio que el
+   resto: primero las que tienen stock, las agotadas al final, y una
+   sola tarjeta por Familia. Si no queda ninguna, se esconde.    */
+function renderNueva(){
+  const sec = document.getElementById('nuevaColeccion');
+  if(!sec) return;
+  const pos = new Map(NUEVA_COLECCION.map((id, i) => [id, i]));
+  let list = PRODUCTS.filter(p => pos.has(p.id))
+    .sort((a, b) => ((b.stock > 0) - (a.stock > 0)) || (pos.get(a.id) - pos.get(b.id)));
+  const vistas = new Set();
+  list = list.filter(p => {
+    if(!p.fam) return true;
+    if(vistas.has(p.fam)) return false;
+    vistas.add(p.fam); return true;
+  });
+  if(!list.length){ sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  document.getElementById('gridNueva').innerHTML = list.map(cardHTML).join('');
+}
+
 function renderGrid(){
   const showcase = current.mat === 'all' && current.cat === 'all';
 
@@ -2798,6 +2888,20 @@ function agregarConTalle(id){
   addToCart(id, lbTalle);
 }
 
+/* Acordeon de Cuidado. Si la pieza esta en CUIDADO_PIEZA con
+   texto vacio, no se muestra.                                  */
+function cuidadoHTML(p){
+  const propio = CUIDADO_PIEZA[p.id];
+  if(propio === '') return '';
+  const txt = propio || infoDe(p.mat).cuidado;
+  return `
+      <button class="ac-cabeza" onclick="toggleAc(this)">Cuidado<span class="ac-signo"></span></button>
+      <div class="ac-cuerpo"><div>
+        <p>${txt}</p>
+        <button class="ac-leermas" onclick="abrirCuidados()">Ver más información</button>
+      </div></div>`;
+}
+
 function lbInfoHTML(p){
   const agotado = p.stock <= 0;
   const ultimo  = !agotado && p.stock === 1;
@@ -2820,11 +2924,7 @@ function lbInfoHTML(p){
         <p><span class="ac-mat">${p.mat}</span> · ${MATERIAL_PIEZA[p.id] || infoDe(p.mat).material}</p>
       </div></div>
 
-      <button class="ac-cabeza" onclick="toggleAc(this)">Cuidado<span class="ac-signo"></span></button>
-      <div class="ac-cuerpo"><div>
-        <p>${infoDe(p.mat).cuidado}</p>
-        <button class="ac-leermas" onclick="abrirCuidados()">Ver más información</button>
-      </div></div>
+      ${cuidadoHTML(p)}
     </div>
     ${agotado ? similarInline(p) : ''}`;
 }
